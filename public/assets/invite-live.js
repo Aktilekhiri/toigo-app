@@ -158,6 +158,18 @@ let started = false;
 
 // Opening screen: full screen where allowed (not on iPhone), music on, then reveal the cover.
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+// Background videos (the Futuristic design): load only near the screen, play only while visible,
+// and keep the still poster for people who asked for less motion or to save data.
+let vio = null;
+function scanVid() {
+  const v = document.querySelectorAll(".inv video[data-src]:not([data-on])"); if (!v.length) return;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
+  vio = vio || new IntersectionObserver(es => es.forEach(e => {
+    const el = e.target;
+    if (e.isIntersecting) { if (!el.src) el.src = el.dataset.src; el.play().catch(() => {}); } else if (!el.paused) el.pause();
+  }), { rootMargin: "200px 0px" });
+  v.forEach(el => { el.dataset.on = "1"; if (!calm) vio.observe(el); });
+}
 function exitFs() { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
 function openInvite(btn) {
   const root = document.documentElement, req = root.requestFullscreen || root.webkitRequestFullscreen;
@@ -175,6 +187,7 @@ export function startLive() {
   if (started) return; started = true;
   tick(); setInterval(tick, 1000);
   scanFx(); setInterval(scanFx, 400);
+  scanVid(); setInterval(scanVid, 400);
   document.addEventListener("click", e => {
     { const mb = e.target.closest(".inv [data-act=music]"); if (mb) { toggleMusic(mb); return; } }
     { const op = e.target.closest(".inv [data-act=open]"); if (op) { openInvite(op); return; } }
